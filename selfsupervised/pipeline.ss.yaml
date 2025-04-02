@@ -41,3 +41,14 @@ tasks:
       model: "{{folder_output}}/vae/selfsupervised_model_full.pth"
     params:
       nepoch: 2
+      batch_size: 64
+
+
+  - source: tasks/vae/vae_latent_analysis.py 
+    product: 
+      nb: "{{folder_output}}/vae_latent_analysis.ipynb"
+      latent: "{{folder_output}}/latent.csv"
+    params:
+      label: "BMD_SD1"
+      classifier: True
+

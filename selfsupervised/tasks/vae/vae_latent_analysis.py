@@ -9,16 +9,15 @@ import umap
 import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score
-from tasks.vae import VariationalAutoencoder  # Import the VAE model class
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import accuracy_score, mean_squared_error, r2_score
+from tasks.vae.vae import VariationalAutoencoder  # Import the VAE model class
 
 # + tags=["parameters"]
-upstream = ["selfsupervised"]  # Add upstream dependencies if needed
+upstream = ["selfsupervised","vae_prepare"]  # Add upstream dependencies if needed
 product = None
-numeric_file = None
-categorical_file = None
-text_file = None
-labels_file = None
+label = None
+classifier = None
 # -
 
 def load_latent_space(model_path, numeric_file, categorical_file, text_file, device):
@@ -67,10 +66,10 @@ def visualize_latent_space(latent_space, labels=None):
     plt.ylabel('UMAP Dimension 2')
     plt.show()
 
-def build_supervised_model(latent_space, labels_file):
+def build_classifier_model(latent_space, labels_file):
     """Builds a supervised classification model using the latent space."""
     labels_df = pd.read_csv(labels_file)
-    labels = labels_df['label'].values  # Assuming your label column is named 'label'
+    labels = labels_df[label].values  # Assuming your label column is named 'label'
 
     X_train, X_test, y_train, y_test = train_test_split(latent_space, labels, test_size=0.2, random_state=42)
     print(X_train)
@@ -79,8 +78,33 @@ def build_supervised_model(latent_space, labels_file):
     predictions = model.predict(X_test)
     accuracy = accuracy_score(y_test, predictions)
     print(f"Supervised Model Accuracy: {accuracy}")
+    return model, predictions, accuracy
 
 
+def build_regressor_model(latent_space, labels_file):
+    """Builds a supervised classification model using the latent space."""
+    labels_df = pd.read_csv(labels_file)
+    labels = labels_df[label].values  # Assuming your label column is named 'label'
+
+    X_train, X_test, y_train, y_test = train_test_split(latent_space, labels, test_size=0.2, random_state=42)
+    print(X_train)
+    model = RandomForestRegressor()
+    model.fit(X_train, y_train)
+    predictions = model.predict(X_test)
+    mse = mean_squared_error(y_test, predictions)
+    r2 = r2_score(y_test, predictions)
+
+    print("Supervised Regression Model Performance:")
+    print(f"Mean Squared Error (MSE): {mse:.4f}")
+    print(f"R-squared (R2): {r2:.4f}")
+
+    return model, mse, r2
+
+
+numeric_file = upstream["vae_prepare"]["numeric_file"]
+categorical_file = upstream["vae_prepare"]["categorical_file"]
+text_file = upstream["vae_prepare"]["text_file"]
+labels_file = upstream["vae_prepare"]["labels_file"]
 
 
 np.random.seed(42)
@@ -93,4 +117,9 @@ df = pd.DataFrame(latent_space)
 df.to_csv(product["latent"], index=False)
 
 visualize_latent_space(latent_space, labels=pd.read_csv(labels_file)['label'].values)
-build_supervised_model(latent_space, labels_file)    
+if classifier:
+    _model, predictions, accuracy = build_classifier_model(latent_space, labels_file)    
+    print(accuracy)
+else: 
+    _model, mse, r2 = build_regressor_model(latent_space, labels_file)
+    print(mse, r2)

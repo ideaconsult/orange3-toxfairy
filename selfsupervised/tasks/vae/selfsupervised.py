@@ -6,14 +6,16 @@ import pandas as pd
 from transformers import BertModel, BertTokenizer
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split
-from tasks.vae import VariationalAutoencoder
+from tasks.vae.vae import VariationalAutoencoder
 import os.path
+from torch.utils.data import TensorDataset, DataLoader
 
 
 # + tags=["parameters"]
 upstream = ["vae_prepare"]  # Add upstream dependencies if needed
 product = None
 nepoch = None
+batch_size = None
 # -
 
 numeric_file = upstream["vae_prepare"]["numeric_file"]
@@ -86,6 +88,18 @@ num_train, num_val, cat_train, cat_val, text_train, text_val, bert_train, bert_v
     num_tensor, cat_tensor, text_input_ids, bert_embeddings, test_size=0.2, random_state=42
 )
 
+# Determine categorical dimensions from the training data
+cat_dims = [len(torch.unique(cat_train[:, i])) for i in range(cat_train.shape[1])]
+
+# Create TensorDatasets
+train_dataset = TensorDataset(num_train, cat_train, text_train, bert_train)
+val_dataset = TensorDataset(num_val, cat_val, text_val, bert_val)
+
+# Create DataLoaders
+train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, drop_last=True)
+val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, drop_last=True)
+
+
 
 
 def vae_loss(num_recon, cat_recon, text_recon, num_tensor, cat_tensor, bert_embeddings, mu, logvar, beta=0.1):
@@ -93,13 +107,13 @@ def vae_loss(num_recon, cat_recon, text_recon, num_tensor, cat_tensor, bert_embe
     num_recon_loss = nn.MSELoss()(num_recon, num_tensor)
 
     # Categorical reconstruction loss (CrossEntropy)
-    cat_dims = [5, 5]
     cat_recon_reshaped = cat_recon.view(-1, sum(cat_dims))
     cat_losses = []
     start_idx = 0
-    for dim in cat_dims:
+    for i, dim in enumerate(cat_dims):
         end_idx = start_idx + dim
-        cat_loss = nn.CrossEntropyLoss()(cat_recon_reshaped[:, start_idx:end_idx], cat_tensor[:, start_idx // 5])
+        # Use integer division here to get the correct column index in cat_tensor
+        cat_loss = nn.CrossEntropyLoss()(cat_recon_reshaped[:, start_idx:end_idx], cat_tensor[:, i])
         cat_losses.append(cat_loss)
         start_idx = end_idx
     cat_recon_loss = torch.mean(torch.stack(cat_losses))
@@ -117,6 +131,10 @@ def vae_loss(num_recon, cat_recon, text_recon, num_tensor, cat_tensor, bert_embe
     return total_loss
 
 # Model Setup
+print(torch.version.cuda)
+
+print(torch.cuda.is_available())
+
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 cat_dims = [len(np.unique(cat_train[:, i].numpy())) for i in range(cat_train.shape[1])]
 model = VariationalAutoencoder(num_dim=num_train.shape[1], cat_dims=cat_dims).to(device)
@@ -142,23 +160,41 @@ num_val, cat_val, text_val, bert_val = num_val.to(device), cat_val.to(device), t
 # Training and Validation Loop
 for epoch in range(nepoch):
     model.train()  # Set model to training mode
-    optimizer.zero_grad()
+    total_train_loss = 0
+    for batch_idx, (num_batch, cat_batch, text_batch, bert_batch) in enumerate(train_loader):
+        num_batch = num_batch.to(device)
+        cat_batch = cat_batch.to(device)
+        text_batch = text_batch.to(device)
+        bert_batch = bert_batch.to(device)
 
-    # Training forward pass and loss calculation
-    num_recon_train, cat_recon_train, text_recon_train, mu_train, logvar_train = model(num_train, cat_train, text_train)
-    loss_train = vae_loss(num_recon_train, cat_recon_train, text_recon_train, num_train, cat_train, bert_train, mu_train, logvar_train)
+        optimizer.zero_grad()
+        num_recon_train, cat_recon_train, text_recon_train, mu_train, logvar_train = model(num_batch, cat_batch, text_batch)
+        loss_train = vae_loss(num_recon_train, cat_recon_train, text_recon_train, num_batch, cat_batch, bert_batch, mu_train, logvar_train)
+        loss_train.backward()
+        optimizer.step()
 
-    loss_train.backward()
-    optimizer.step()
+        total_train_loss += loss_train.item()
+        if batch_idx % 100 == 0:
+            print(f"Epoch [{epoch}/{nepoch}], Batch [{batch_idx}/{len(train_loader)}], Train Loss: {loss_train.item():.4f}")
 
-    # Validation
+    avg_train_loss = total_train_loss / len(train_loader)
+
     model.eval()  # Set model to evaluation mode
+    total_val_loss = 0
     with torch.no_grad():
-        num_recon_val, cat_recon_val, text_recon_val, mu_val, logvar_val = model(num_val, cat_val, text_val)
-        loss_val = vae_loss(num_recon_val, cat_recon_val, text_recon_val, num_val, cat_val, bert_val, mu_val, logvar_val)
+        for num_batch_val, cat_batch_val, text_batch_val, bert_batch_val in val_loader:
+            num_batch_val = num_batch_val.to(device)
+            cat_batch_val = cat_batch_val.to(device)
+            text_batch_val = text_batch_val.to(device)
+            bert_batch_val = bert_batch_val.to(device)
 
-    if epoch % 10 == 0:
-        print(f"Epoch [{epoch}/{nepoch}], Train Loss: {loss_train.item():.4f}, Val Loss: {loss_val.item():.4f}")
+            num_recon_val, cat_recon_val, text_recon_val, mu_val, logvar_val = model(num_batch_val, cat_batch_val, text_batch_val)
+            loss_val = vae_loss(num_recon_val, cat_recon_val, text_recon_val, num_batch_val, cat_batch_val, bert_batch_val, mu_val, logvar_val)
+            total_val_loss += loss_val.item()
+
+    avg_val_loss = total_val_loss / len(val_loader)
+    print(f"Epoch [{epoch}/{nepoch}], Avg Train Loss: {avg_train_loss:.4f}, Avg Val Loss: {avg_val_loss:.4f}")
+
 
 
 # Save the Model
