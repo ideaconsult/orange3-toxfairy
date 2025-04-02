@@ -3,6 +3,19 @@ import torch.nn as nn
 from transformers import BertModel
 
 
+def check_category_dimensions(cat_tensor, dataset_name=""):
+    """Checks and prints the number of unique categories in each column of a categorical tensor."""
+    if cat_tensor is not None and cat_tensor.numel() > 0:
+        num_categorical_features = cat_tensor.shape[1]
+        print(f"\nCategory Dimensions for {dataset_name} set:")
+        for i in range(num_categorical_features):
+            unique_categories = torch.unique(cat_tensor[:, i])
+            num_unique = len(unique_categories)
+            print(f"  Feature {i}: {num_unique} unique categories (Examples: {unique_categories[:5].tolist() if num_unique > 0 else []})")
+    else:
+        print(f"\n{dataset_name} categorical data is empty or None.")
+
+
 # Variational Autoencoder with BERT for Text
 class VariationalAutoencoder(nn.Module):
     def __init__(self, num_dim, cat_dims, bert_model="bert-base-uncased", latent_dim=16):

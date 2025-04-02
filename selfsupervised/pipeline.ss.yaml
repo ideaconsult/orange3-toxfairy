@@ -42,13 +42,16 @@ tasks:
     params:
       nepoch: 2
       batch_size: 64
+      reuse_model: False
 
 
   - source: tasks/vae/vae_latent_analysis.py 
     product: 
       nb: "{{folder_output}}/vae_latent_analysis.ipynb"
       latent: "{{folder_output}}/latent.csv"
+      umap: "{{folder_output}}/umap.csv"
     params:
       label: "BMD_SD1"
-      classifier: True
+      classifier: False
+      umap: False
 
