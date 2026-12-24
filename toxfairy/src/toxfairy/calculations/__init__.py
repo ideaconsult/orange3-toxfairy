@@ -1,38 +1,11 @@
-from os import environ
-from platform import system as host_os
+"""Calculations: normalization, dose response and TOX5 scoring.
 
-if host_os() == 'Windows':
-    try:
-        environ['R_HOME'] = environ['CONDA_PREFIX'] + '\\lib\\R'
-    except KeyError as e:
-        print(f'Error: Environment variable CONDA_PREFIX is not set: {e}', file=sys.stderr)
+Deliberately empty. The R/rpy2 bootstrap that used to live here (setting
+``R_HOME``, attaching ``base``/``utils`` and installing BiocManager,
+S4Vectors, car and toxpiR) now lives in :mod:`toxfairy.calculations.tox5`,
+the only module that needs R.
 
-from rpy2.robjects.packages import importr, isinstalled
-
-
-def get_source_package(package_name):
-    if isinstalled(package_name):
-        source_package = importr(package_name)
-        return source_package
-    else:
-        utils.install_packages(package_name)
-        source_package = importr(package_name)
-        return source_package
-
-
-base = importr("base")
-utils = importr("utils")
-utils.chooseCRANmirror(ind=1)
-biocmanager = get_source_package('BiocManager')
-biocmanager.install('S4Vectors', update=False, ask=False)
-car = get_source_package('car')
-toxpiR = get_source_package('toxpiR')
-
-# def extract_versions(package_data):
-#     return dict(zip(
-#         package_data.rx(True, 'Package'),
-#         package_data.rx(True, 'Version')
-#     ))
-# i = extract_versions(utils.installed_packages())
-# a = extract_versions(utils.available_packages())
-# is_latest_version = i['car'] == a['car']
+It ran on import of *any* module in this package, so normalization and dose
+response - which contain no R at all - could not be imported without a
+working R installation, and on Windows without ``CONDA_PREFIX`` set.
+"""

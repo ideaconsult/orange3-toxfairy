@@ -1,9 +1,21 @@
+import sys
+from os import environ
+from platform import system as host_os
+
 import pandas as pd
 import numpy as np
+
+if host_os() == 'Windows':
+    try:
+        environ['R_HOME'] = environ['CONDA_PREFIX'] + '\\lib\\R'
+    except KeyError as e:
+        print(f'Error: Environment variable CONDA_PREFIX is not set: {e}', file=sys.stderr)
+
 from rpy2 import robjects
 from rpy2.robjects import pandas2ri
 import rpy2.robjects as ro
 from rpy2.robjects.vectors import ListVector
+from rpy2.robjects.packages import importr, isinstalled
 from itertools import product
 from scipy.stats import bootstrap
 from scipy.stats import rankdata
@@ -13,6 +25,28 @@ import warnings
 from sklearn.utils import resample
 
 warnings.filterwarnings('ignore')
+
+
+def get_source_package(package_name):
+    if isinstalled(package_name):
+        source_package = importr(package_name)
+        return source_package
+    else:
+        utils.install_packages(package_name)
+        source_package = importr(package_name)
+        return source_package
+
+
+# Attaches toxpiR so the TxpSlice / TxpModel calls in the R snippets below
+# resolve. Moved here from calculations/__init__.py, where it ran on import
+# of every module in the package, R needed or not.
+base = importr("base")
+utils = importr("utils")
+utils.chooseCRANmirror(ind=1)
+biocmanager = get_source_package('BiocManager')
+biocmanager.install('S4Vectors', update=False, ask=False)
+car = get_source_package('car')
+toxpiR = get_source_package('toxpiR')
 
 
 class TOX5:
