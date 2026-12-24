@@ -1,27 +1,37 @@
-[tool.poetry]
+[project]
 name = "in-vitro2in-vivo-workflow"
 version = "0.1.0"
-description = ""
-authors = ["vedina <jeliazkova.nina@gmail.com>"]
+description = "Ploomber pipeline: in vitro HTS features to in vivo BMD endpoints"
+authors = [{ name = "vedina" }]
 readme = "README.md"
+requires-python = ">=3.11,<3.13"
 
-[tool.poetry.dependencies]
-python = "^3.11"
-ploomber = "^0.23.3"
-scikit-learn = "^1.6.1"
-summary = "^0.2.0"
-tools = "^0.1.9"
-pandas = "^2.2.3"
-openpyxl = "^3.1.5"
-llvmlite = "^0.44.0"
-umap-learn = "^0.5.7"
-summarytools = "^0.3.0"
-missingno = "^0.5.2"
-xgboost = "^2.1.4"
-xlsxwriter = "^3.2.2"
-pyvis = "^0.3.2"
+# The == pins reproduce the Poetry environment this pipeline's products were built
+# with (poetry.lock, kept alongside for reference). Anything that can move a number -
+# the estimators and the numeric stack - stays pinned, so switching to uv does not
+# silently change results. Bumping them is a separate, deliberate step: rebuild the
+# affected tasks and compare metrics before keeping the new versions.
+dependencies = [
+    "ploomber==0.23.3",
+    # modelling: pinned, these decide the numbers
+    "scikit-learn==1.6.1",
+    "xgboost==2.1.4",
+    "numpy==2.1.3",
+    "scipy==1.15.2",
+    "umap-learn==0.5.7",
+    "llvmlite==0.44.0",
+    "pandas==2.2.3",
+    # IO and reporting: stable formats, free to move
+    "openpyxl>=3.1.5,<4",
+    "xlsxwriter>=3.2.2,<4",
+    "matplotlib>=3.10.1,<4",
+    "summarytools>=0.3.0,<0.4",
+    "missingno>=0.5.2,<0.6",
+    "pyvis>=0.3.2,<0.4",
+    "ipython>=9,<10",
+]
 
-
-[build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+# Not an importable package: the tasks are run by Ploomber from this directory
+# (`from tasks.utils import ...` resolves via the working directory, not an install).
+[tool.uv]
+package = false
