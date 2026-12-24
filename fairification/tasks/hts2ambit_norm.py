@@ -12,15 +12,12 @@ filtrate_by_cells: None
 
 import pandas as pd
 import re
-from TOX5.calculations.casp_normalization import CaspNormalization
-from TOX5.calculations.ctg_normalization import CTGNormalization
-from TOX5.calculations.dapi_normalization import DapiNormalization
-from TOX5.calculations.ohg_h2ax_normalization import OHGH2AXNormalization
-from TOX5.calculations.dose_response import DoseResponse
-from TOX5.calculations.tox5 import TOX5
-from TOX5.endpoints.hts_data_container import HTS
-from TOX5.endpoints.reader_from_tmp import MetaDataReaderTmp, DataReaderTmp
-from TOX5.misc.utils import generate_annotation_file, annotate_data
+from toxfairy.calculations.cell_viability_normalization import CellViabilityNormalization
+from toxfairy.calculations.dna_damage_normalization import DNADamageNormalization
+from toxfairy.calculations.dose_response import DoseResponse
+from toxfairy.endpoints.hts_data_container import HTS
+from toxfairy.endpoints.reader_from_tmp import MetaDataReaderTmp, DataReaderTmp
+from toxfairy.misc.utils import generate_annotation_file, annotate_data
 import os.path
 import uuid
 import pickle
@@ -61,30 +58,37 @@ def create_datacontainer(endpoint, directory):
 
 
 def normalize_data(_data, endpoint='ctg', ctg_data_mean=None, dapi_data_mean=None):
+    # The per-endpoint classes (CTG/Dapi/Casp/OHGH2AX) were consolidated into
+    # CellViabilityNormalization and DNADamageNormalization. Each call below is the
+    # body-identical replacement of the old one:
+    #   CTG/Dapi  median_control          -> percentage_effect_from_median_control
+    #   Casp/OHG  median_control          -> percentage_of_median_control
+    #   Casp      subtract_blank          -> subtract_blank_as_percent   (the 100 + ... variant)
+    #   Casp      additional_normalization-> normalize_data_to_cell_count(ctg_mean, dapi_mean)
     if endpoint.lower() == 'ctg':
-        ctg_normalizer = CTGNormalization(_data)
+        ctg_normalizer = CellViabilityNormalization(_data)
         ctg_normalizer.remove_outliers_by_quantiles()
-        ctg_normalizer.median_control(_data.normalized_df)
+        ctg_normalizer.percentage_effect_from_median_control(_data.normalized_df)
         ctg_normalizer.subtract_blank(_data.normalized_df)
         ctg_normalizer.calc_mean_median()
     elif endpoint.lower() == 'dapi':
-        dapi_normalizer = DapiNormalization(_data)
+        dapi_normalizer = DNADamageNormalization(_data)
         dapi_normalizer.clean_dna_raw()
         dapi_normalizer.remove_outliers_by_quantiles()
-        dapi_normalizer.median_control(_data.normalized_df)
+        dapi_normalizer.percentage_effect_from_median_control(_data.normalized_df)
         dapi_normalizer.calc_mean_median()
     elif endpoint.lower() == 'casp':
-        casp_normalizer = CaspNormalization(_data, ctg_data_mean, dapi_data_mean)
+        casp_normalizer = CellViabilityNormalization(_data)
         casp_normalizer.remove_outliers_by_quantiles()
-        casp_normalizer.median_control(_data.normalized_df)
-        casp_normalizer.subtract_blank(_data.normalized_df)
-        casp_normalizer.additional_normalization()
+        casp_normalizer.percentage_of_median_control(_data.normalized_df)
+        casp_normalizer.subtract_blank_as_percent(_data.normalized_df)
+        casp_normalizer.normalize_data_to_cell_count(ctg_data_mean, dapi_data_mean)
         casp_normalizer.calc_mean_median()
     elif endpoint.lower() == 'h2ax' or endpoint.lower() == '8ohg':
-        h2ax_normalizer = OHGH2AXNormalization(_data)
+        h2ax_normalizer = DNADamageNormalization(_data)
         h2ax_normalizer.clean_dna_raw()
         h2ax_normalizer.remove_outliers_by_quantiles()
-        h2ax_normalizer.median_control(_data.normalized_df)
+        h2ax_normalizer.percentage_of_median_control(_data.normalized_df)
         h2ax_normalizer.calc_mean_median()
 
     _dose_params = DoseResponse(_data)

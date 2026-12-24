@@ -7,13 +7,14 @@ product = None
 import os.path
 import pandas as pd
 import nexusformat.nexus.tree as nx
-from pynanomapper.datamodel.ambit import EffectArray, ValueArray, Protocol, \
+from pyambit.datamodel import EffectArray, ValueArray, Protocol, \
     EndpointCategory, ProtocolApplication, SubstanceRecord, Substances
-from pynanomapper.datamodel.nexus_writer import to_nexus
-from pynanomapper.datamodel.ambit import configure_papp
+from pyambit.nexus_writer import to_nexus
+from pyambit.datamodel import configure_papp
 from typing import Dict
 import numpy as np
 import uuid
+import pickle
 
 _config = {"ctg": {}, "dapi": {}, "casp": {}, 'h2ax': {}, '8ohg': {}}
 
@@ -136,20 +137,42 @@ if os.path.exists(product["data"]):
     os.remove(product["data"])
 
 
-def add_to_nxs(_config, *endpoint_types):
+def build_model(_config, *endpoint_types):
+    """The AMBIT model, keyed by (endpoint_type, endpoint).
+
+    Separated from NeXus writing on purpose. to_nexus() is a sink: it writes the
+    records into a file and returns nothing, so a consumer that wants
+    SubstanceRecords (pyambit.bmd.series_from_substance) used to have to read the
+    .nxs back - which only works if the reader supports the layout the writer
+    chose. Worse, when the writer raised partway the records were lost with it.
+    The model is now built and saved first; serialising it is a separate step
+    that cannot take the model down with it.
+    """
+    model = {}
+    for endpoint_type in endpoint_types:
+        for endpoint in _config:
+            result_df = pd.read_csv(os.path.join(path, f"{endpoint}_{endpoint_type}_data_melted.txt"), sep="\t")
+            result_df = result_df.loc[:, ~result_df.columns.str.contains('^Unnamed')]
+            substance_records = []
+            substance_records = htsdf2ambit(result_df, endpoint, substance_owner="HARMLESS",
+                                            dataprovider="Misvik",
+                                            substance_records=substance_records,
+                                            endpoint_type=endpoint_type.upper())
+            model[(endpoint_type, endpoint)] = Substances(substance=substance_records)
+    return model
+
+
+def add_to_nxs(model):
     with nx.load(product["data"], mode="a") as nxroot:
-        for endpoint_type in endpoint_types:
-            for endpoint in _config:
-                result_df = pd.read_csv(os.path.join(path, f"{endpoint}_{endpoint_type}_data_melted.txt"), sep="\t")
-                result_df = result_df.loc[:, ~result_df.columns.str.contains('^Unnamed')]
-                substance_records = []
-                substance_records = htsdf2ambit(result_df, endpoint, substance_owner="HARMLESS",
-                                                dataprovider="Misvik",
-                                                substance_records=substance_records,
-                                                endpoint_type=endpoint_type.upper())
-
-                substances = Substances(substance=substance_records)
-                substances.to_nexus(nx_root=nxroot)
+        for substances in model.values():
+            substances.to_nexus(nx_root=nxroot)
 
 
-add_to_nxs(_config, 'raw', 'median', 'normalized', 'dose-response')
+model = build_model(_config, 'raw', 'median', 'normalized', 'dose-response')
+
+with open(product["model"], "wb") as model_file:
+    pickle.dump(model, model_file)
+
+print("ambit model blocks:", {f"{k[0]}/{k[1]}": len(v.substance) for k, v in model.items()})
+
+add_to_nxs(model)

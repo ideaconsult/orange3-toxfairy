@@ -17,3 +17,6 @@ tasks:
     product:
       nb: "{{folder_output}}/processed2ambit.ipynb"
       data: "{{folder_output}}/Misvik_substances.nxs"
+      # the AMBIT model itself, before it is serialised to NeXus: consumers
+      # that want SubstanceRecords (pyambit.bmd) should read this, not the .nxs
+      model: "{{folder_output}}/ambit_model.pkl"
