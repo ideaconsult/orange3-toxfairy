@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SCIWALK_WALK=\"$CLAUDE_PROJECT_DIR/docs/WALK.json\" uv run --quiet --project \"D:/nina/src/git_idea/sciwalk\" python \"D:/nina/src/git_idea/sciwalk/integrations/claude-code/hook.py\" 2>/dev/null || true",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SCIWALK_WALK=\"$CLAUDE_PROJECT_DIR/docs/WALK.json\" uv run --quiet --project \"D:/nina/src/git_idea/sciwalk\" python \"D:/nina/src/git_idea/sciwalk/integrations/claude-code/hook.py\" 2>/dev/null || true",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "format": "sciwalk-draft-5",
+  "title": "ToxFAIRy",
+  "status": "",
+  "nodes": [
+    {
+      "id": "q-invitro2invivo",
+      "date": "2026-12-24",
+      "source": "discussion 2026-12-24",
+      "kind": "question",
+      "label": "How to predict in vivo BMD from in vitro HTS data?",
+      "alternatives": [
+        {
+          "id": "alt-pointwise",
+          "added": "2026-12-24"
+        },
+        {
+          "id": "alt-dist2dist",
+          "added": "2026-12-24"
+        }
+      ],
+      "benchmarks": [],
+      "indicators": []
+    },
+    {
+      "id": "alt-pointwise",
+      "date": "2026-12-24",
+      "source": "in-vitro2in-vivo_workflow/pipeline.new.yaml",
+      "kind": "thing",
+      "label": "Point regression per (cell, day, assay, cluster): XGB/RF on 225 summary features, one fit per grid cell"
+    },
+    {
+      "id": "alt-dist2dist",
+      "date": "2026-12-24",
+      "source": "discussion 2026-12-24",
+      "kind": "thing",
+      "label": "Distribution to distribution: predict the in vivo BMD distribution from the in vitro BMC distributions across assays, cell lines and timepoints, both sides represented on the concentration axis"
+    },
+    {
+      "id": "r-invitro2invivo-1",
+      "date": "2026-12-24",
+      "source": "discussion 2026-12-24",
+      "kind": "decision_result",
+      "question": "q-invitro2invivo",
+      "decided_by": [
+        "project owner"
+      ],
+      "outcomes": [
+        {
+          "alternative": "alt-dist2dist",
+          "verdict": "keep",
+          "reason": "distribution to distribution - YES, this have been a dream for a while"
+        }
+      ],
+      "evidence": [],
+      "replaces": [],
+      "note": "The owner's words. The owner did not rule on alt-pointwise in this round, so it carries no verdict; they said they want to explore models beyond random forest, not that the existing fits are abandoned."
+    }
+  ],
+  "evidence": []
+}
